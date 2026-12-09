@@ -40,3 +40,8 @@ By hand, with stations:
 4. Save as `races/<short-name>.json` and add it to the race list in the app.
 
 The five Núi Dinh training routes came from easy-pacer's `src/Storage/Seeded.elm`.
+
+## GPX copies
+
+`races/gpx/` holds a GPX of every race (track + checkpoints as waypoints with their km), for other apps.
+After adding or changing a race: `node tools/race-to-gpx.mjs races/*.json`.
