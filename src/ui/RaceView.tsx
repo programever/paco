@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { crewOn } from '../app/crew';
 import { LoadedRace } from '../app/races';
 import { Run } from '../core/run';
 import { fitAll, MapView } from './CourseMap';
@@ -44,7 +45,7 @@ export function RaceView({ loaded, run, now, onBack, onStart, onEnd, onDeclareKm
           <View style={styles.tabs}>
             <TabButton label="Plan" on={tab === 'plan'} onPress={() => setTab('plan')} />
             <TabButton label="Locate" on={tab === 'locate'} onPress={() => setTab('locate')} />
-            <TabButton label="Crew" on={tab === 'crew'} onPress={() => setTab('crew')} />
+            {crewOn && <TabButton label="Crew" on={tab === 'crew'} onPress={() => setTab('crew')} />}
           </View>
         </View>
         <ScrollView

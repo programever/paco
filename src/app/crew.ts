@@ -15,6 +15,12 @@ import { readRun } from './store';
  */
 export const positionEveryMs = 2 * 60_000;
 
+/**
+ * The crew link is off for now, to save battery (Iker, 2026-12-09): no
+ * requests at all, and no Crew tab. Set to true to bring it back.
+ */
+export const crewOn = false;
+
 /** A runner message the server has not accepted yet. */
 export type Outgoing = ChatLine & {
   /** Why the last try failed, for the screen; empty before the first failure. */
@@ -145,6 +151,7 @@ let trip: Promise<void> = Promise.resolve();
  * fetches messages when nothing else is due (the Crew tab open on screen).
  */
 export function syncCrew(options: { ended?: Run; inbox?: boolean } = {}): Promise<void> {
+  if (!crewOn) return Promise.resolve();
   trip = trip.then(() => tripNow(options)).catch(() => {});
   return trip;
 }
