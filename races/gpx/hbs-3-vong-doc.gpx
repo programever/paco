@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Paco" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata><name>HBS 3 vòng dốc - thêm vòng 3 Thiền Viện lên xuống</name></metadata>
+  <metadata><name>HBS 3 vòng</name></metadata>
   <wpt lat="10.514876" lon="107.118466"><ele>24.2</ele><name>Xuất phát - Hồ Bên Suối (có quán nước)</name><desc>km 0.0</desc></wpt>
   <wpt lat="10.518698" lon="107.120599"><ele>37.8</ele><name>1. Suối Đá - Hồ 5 - nghỉ bên suối (vòng 1)</name><desc>km 0.5</desc></wpt>
   <wpt lat="10.529759" lon="107.124028"><ele>279.2</ele><name>2. Chùa Kim Cang - nghỉ chân (vòng 1)</name><desc>km 2.5</desc></wpt>
@@ -21,7 +21,7 @@
   <wpt lat="10.538117" lon="107.126071"><ele>343</ele><name>17. Chùa Hang Mai - nghỉ chân (vòng 3)</name><desc>km 25.7</desc></wpt>
   <wpt lat="10.529076" lon="107.112982"><ele>44.2</ele><name>18. Thiền viện Minh Đức - nghỉ chân (vòng 3)</name><desc>km 28.0</desc></wpt>
   <wpt lat="10.514876" lon="107.118466"><ele>24.2</ele><name>19. Về đích - Hồ Bên Suối</name><desc>km 30.4</desc></wpt>
-  <trk><name>HBS 3 vòng dốc - thêm vòng 3 Thiền Viện lên xuống</name><trkseg>
+  <trk><name>HBS 3 vòng</name><trkseg>
       <trkpt lat="10.514876" lon="107.118466"><ele>24.2</ele></trkpt>
       <trkpt lat="10.514997" lon="107.118593"><ele>24.8</ele></trkpt>
       <trkpt lat="10.515149" lon="107.118681"><ele>25.2</ele></trkpt>
