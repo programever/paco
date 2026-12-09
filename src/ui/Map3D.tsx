@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Camera, Projected, toScreen } from '../core/camera';
@@ -54,13 +54,17 @@ export function Map3D(props: Props) {
   const { route } = race;
   const [distanceKm, setDistanceKm] = useState(0.45);
   const [pitchDeg, setPitchDeg] = useState(35);
+  /** How far a finger moved the map away from the runner. Zero = the map follows them. */
+  const [offset, setOffset] = useState<Plane>({ x: 0, y: 0 });
   const compass = useHeading();
-  const gestures = useGestures(distanceKm, pitchDeg, setDistanceKm, setPitchDeg, props.onDragging);
 
-  const target: Plane = you.kind === 'measured' ? project(route.projection, you.at) : atKm(route, reachedKm).plane;
+  const here: Plane = you.kind === 'measured' ? project(route.projection, you.at) : atKm(route, reachedKm).plane;
+  const target: Plane = { x: here.x + offset.x, y: here.y + offset.y };
+  const moved = offset.x !== 0 || offset.y !== 0;
   const targetElevationM = atKm(route, props.hereKm).elevationM;
   // Without a compass (the simulator, or a broken one) the map turns to the way the route goes.
   const headingDeg = compass?.degrees ?? bearing(atKm(route, reachedKm).position, atKm(route, reachedKm + 0.05).position);
+  const gestures = useGestures({ distanceKm, pitchDeg, headingDeg, offset }, { setDistanceKm, setPitchDeg, setOffset }, props.onDragging);
   const camera: Camera = { target, targetElevationM, headingDeg, pitchDeg, distanceKm, exaggeration, focal, anchor };
   const at = (p: Plane, elevationM: number) => toScreen(camera, p, elevationM);
 
@@ -70,6 +74,7 @@ export function Map3D(props: Props) {
   );
   const youColour = props.lost ? colors.lost : props.uncertain ? colors.uncertain : colors.you;
   const cursor = props.cursorKm === null ? null : at(atKm(route, props.cursorKm).plane, atKm(route, props.cursorKm).elevationM);
+  const youAt = at(here, targetElevationM);
   const home = props.lost && props.wayBack !== null ? at(project(route.projection, props.wayBack.at), atKm(route, props.wayBack.km).elevationM) : null;
 
   return (
@@ -122,15 +127,15 @@ export function Map3D(props: Props) {
             </G>
           );
         })}
-        {home !== null && <Line x1={anchor.x} y1={anchor.y} x2={home.x} y2={home.y} stroke={colors.lost} strokeWidth={2} strokeDasharray="5 4" />}
-        {you.kind !== 'none' && (
+        {home !== null && youAt !== null && <Line x1={youAt.x} y1={youAt.y} x2={home.x} y2={home.y} stroke={colors.lost} strokeWidth={2} strokeDasharray="5 4" />}
+        {you.kind !== 'none' && youAt !== null && inView(youAt) && (
           <Path
             d="M0 -11 L8 8 L0 3 L-8 8 Z"
             fill={youColour}
             stroke={colors.ink}
             strokeWidth={1.5}
             strokeLinejoin="round"
-            transform={`translate(${anchor.x} ${anchor.y})`}
+            transform={`translate(${youAt.x} ${youAt.y})`}
           />
         )}
         {cursor !== null && inView(cursor) && (
@@ -147,6 +152,11 @@ export function Map3D(props: Props) {
           <Path d="M0 10 L4 0 L-4 0 Z" fill={colors.muted} />
         </G>
       </Svg>
+      {moved && (
+        <Pressable style={({ pressed }) => [styles.back, pressed && styles.pressed]} onPress={() => setOffset({ x: 0, y: 0 })}>
+          <Text style={styles.backText}>Back to me</Text>
+        </Pressable>
+      )}
       <Text style={styles.source}>{compass === null ? 'Turned to the route' : compass.weak ? 'Compass weak' : 'Turned by compass'}</Text>
     </View>
   );
@@ -240,18 +250,18 @@ function gridOf(camera: Camera): string {
   return lines.join(' ');
 }
 
-/** Two fingers zoom; one finger up or down tilts. The compass does the turning. */
-function useGestures(
-  distanceKm: number,
-  pitchDeg: number,
-  setDistanceKm: (km: number) => void,
-  setPitchDeg: (deg: number) => void,
-  onDragging: (dragging: boolean) => void,
-) {
+type Look = { distanceKm: number; pitchDeg: number; headingDeg: number; offset: Plane };
+type SetLook = { setDistanceKm: (km: number) => void; setPitchDeg: (deg: number) => void; setOffset: (offset: Plane) => void };
+
+/**
+ * Like Google Maps: one finger moves the map, two fingers pinch to zoom and
+ * slide up or down together to tilt. The compass does the turning.
+ */
+function useGestures(look: Look, set: SetLook, onDragging: (dragging: boolean) => void) {
   const screenWidth = useRef(width);
-  const latest = useRef({ distanceKm, pitchDeg, onDragging });
-  latest.current = { distanceKm, pitchDeg, onDragging };
-  const start = useRef<{ distanceKm: number; pitchDeg: number; touches: { x: number; y: number }[] } | null>(null);
+  const latest = useRef({ look, set, onDragging });
+  latest.current = { look, set, onDragging };
+  const start = useRef<{ look: Look; touches: { x: number; y: number }[] } | null>(null);
 
   const responder = useMemo(
     () =>
@@ -261,23 +271,35 @@ function useGestures(
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: (e) => {
           latest.current.onDragging(true);
-          start.current = { ...latest.current, touches: touchesOf(e.nativeEvent.touches) };
+          start.current = { look: latest.current.look, touches: touchesOf(e.nativeEvent.touches) };
         },
         onPanResponderMove: (e) => {
           const touches = touchesOf(e.nativeEvent.touches);
           const begin = start.current;
           if (begin === null) return;
           if (touches.length !== begin.touches.length) {
-            start.current = { ...latest.current, touches };
+            start.current = { look: latest.current.look, touches };
             return;
           }
+          const { set } = latest.current;
+          const units = width / Math.max(1, screenWidth.current);
+          const dx = (middle(touches).x - middle(begin.touches).x) * units;
+          const dy = (middle(touches).y - middle(begin.touches).y) * units;
           if (touches.length >= 2) {
             const zoom = spread(begin.touches) / Math.max(1, spread(touches));
-            setDistanceKm(clamp(begin.distanceKm * zoom, distanceLimits));
-          } else {
-            const units = width / Math.max(1, screenWidth.current);
-            setPitchDeg(clamp(begin.pitchDeg + (touches[0].y - begin.touches[0].y) * units * 0.25, pitchLimits));
+            set.setDistanceKm(clamp(begin.look.distanceKm * zoom, distanceLimits));
+            set.setPitchDeg(clamp(begin.look.pitchDeg + dy * 0.25, pitchLimits));
+            return;
           }
+          // The ground under the finger follows the finger, measured where the runner stands.
+          const { distanceKm, pitchDeg } = begin.look;
+          const heading = (latest.current.look.headingDeg * Math.PI) / 180;
+          const right = (-dx * distanceKm) / focal;
+          const forward = (dy * distanceKm) / (focal * Math.sin((pitchDeg * Math.PI) / 180));
+          set.setOffset({
+            x: begin.look.offset.x + right * Math.cos(heading) + forward * Math.sin(heading),
+            y: begin.look.offset.y + right * Math.sin(heading) - forward * Math.cos(heading),
+          });
         },
         onPanResponderRelease: () => {
           start.current = null;
@@ -288,15 +310,30 @@ function useGestures(
           latest.current.onDragging(false);
         },
       }),
-    [setDistanceKm, setPitchDeg],
+    [],
   );
   return { panHandlers: responder.panHandlers, setWidth: (w: number) => (screenWidth.current = w) };
 }
 
 const clamp = (value: number, limits: { min: number; max: number }) => Math.min(limits.max, Math.max(limits.min, value));
 const touchesOf = (touches: readonly { pageX: number; pageY: number }[]) => touches.map((t) => ({ x: t.pageX, y: t.pageY }));
+const middle = (ts: { x: number; y: number }[]) => ({
+  x: ts.reduce((s, t) => s + t.x, 0) / ts.length,
+  y: ts.reduce((s, t) => s + t.y, 0) / ts.length,
+});
 const spread = (ts: { x: number; y: number }[]) => (ts.length < 2 ? 1 : Math.hypot(ts[0].x - ts[1].x, ts[0].y - ts[1].y));
 
 const styles = StyleSheet.create({
+  back: {
+    position: 'absolute',
+    left: 10,
+    top: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    backgroundColor: colors.tape,
+  },
+  backText: { fontFamily: mono, fontSize: 12, fontWeight: '700', color: colors.onTape },
+  pressed: { transform: [{ translateY: 1 }] },
   source: { position: 'absolute', left: 10, bottom: 8, fontFamily: mono, fontSize: 10.5, color: colors.muted },
 });
