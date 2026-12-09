@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Climb } from '../core/climbs';
-import { bearing, compass, haversineKm, project } from '../core/geo';
+import { project } from '../core/geo';
 import { acceptableAccuracyM } from '../core/position';
 import { Race } from '../core/race';
 import { atKm } from '../core/route';
@@ -10,8 +10,7 @@ import { Run } from '../core/run';
 import { CourseMap, fitAll, fitTo, MapView, You } from './CourseMap';
 import { Map3D } from './Map3D';
 import { Profile } from './Profile';
-import { colors, compassArrow, kmOrMetres, kmValue, mono } from './theme';
-import { WayArrow } from './WayArrow';
+import { colors, kmValue, mono } from './theme';
 
 type Props = {
   race: Race;
@@ -38,6 +37,8 @@ export function LocateTab(props: Props) {
   const { race, run } = props;
   const reached = run?.km ?? 0;
   const lost = run?.routeState === 'off-route' && run.memory.joined;
+  // Off the route, or not on it yet: the 3D map points the way back.
+  const away = run != null && run.nearest !== null && (lost || (!run.memory.joined && run.routeState !== 'on-route'));
   const you: You =
     run?.declared === true
       ? { kind: 'declared' }
@@ -78,9 +79,9 @@ export function LocateTab(props: Props) {
             hereKm={run?.nearest?.km ?? reached}
             aheadKm={aheadKmOf(props.aheadText)}
             you={you}
-            lost={lost}
+            lost={away}
             uncertain={run?.routeState === 'uncertain'}
-            wayBack={lost && run?.nearest != null ? { at: run.nearest.snap, km: run.nearest.km } : null}
+            wayBack={away && run?.nearest != null ? { at: run.nearest.snap, km: run.nearest.km } : null}
             cursorKm={props.cursorKm}
             onDragging={props.onDragging}
           />
@@ -118,7 +119,10 @@ export function LocateTab(props: Props) {
   );
 }
 
-/** Where the runner stands relative to the route. Facts only. */
+/**
+ * Only what the 3D map cannot show: no position yet, or a GPS too weak to
+ * move the km. On the route, off it or not sure, the map itself says so.
+ */
 function Guide({ run }: { run: Run }) {
   const fix = run.latestFix;
   if (fix === null || run.nearest === null || run.routeState === null) {
@@ -128,57 +132,12 @@ function Guide({ run }: { run: Run }) {
       </View>
     );
   }
-  const deviationM = Math.round(run.nearest.deviationM);
-  const gps = `GPS ±${Math.round(fix.accuracyM)} m`;
-  const weak = fix.accuracyM > acceptableAccuracyM ? <Text style={styles.reject}>{gps} · km not updated</Text> : null;
-
-  if (!run.memory.joined && run.routeState !== 'on-route') {
-    const away = haversineKm(fix.at, run.nearest.snap);
-    const heading = bearing(fix.at, run.nearest.snap);
-    return (
-      <View style={styles.guide}>
-        <Text style={styles.head}>NOT ON THE ROUTE YET</Text>
-        <WayArrow bearing={heading} fallback={compassArrow[compass(heading)]} />
-        <Text style={styles.distance}>{kmOrMetres(away)}</Text>
-        <Text style={styles.detail}>
-          {kmOrMetres(away)} {compass(bearing(fix.at, run.nearest.snap))} · nearest at km {kmValue(run.nearest.km)}
-        </Text>
-      </View>
-    );
-  }
-
-  switch (run.routeState) {
-    case 'on-route':
-      // The map already shows the runner on the line: only a weak GPS is worth a box.
-      return weak === null ? null : <View style={styles.guide}>{weak}</View>;
-    case 'uncertain':
-      return (
-        <View style={[styles.guide, styles.unsure]}>
-          <Text style={[styles.head, styles.warnText]}>NOT SURE</Text>
-          <Text style={styles.detail}>
-            {deviationM} m from the line · {gps}
-          </Text>
-          {weak}
-        </View>
-      );
-    case 'off-route': {
-      const heading = bearing(fix.at, run.nearest.snap);
-      const direction = compass(heading);
-      const behind = run.nearest.km < run.km;
-      return (
-        <View style={[styles.guide, styles.offRoute]}>
-          <Text style={[styles.head, styles.lateText]}>OFF THE ROUTE · {deviationM} M</Text>
-          <WayArrow bearing={heading} fallback={compassArrow[direction]} />
-          <Text style={styles.distance}>{deviationM} m</Text>
-          <Text style={styles.detail}>
-            {direction} {heading}° · {deviationM} m · back at km {kmValue(run.nearest.km)}
-            {behind ? ' (already run)' : ''}
-          </Text>
-          {weak}
-        </View>
-      );
-    }
-  }
+  if (fix.accuracyM <= acceptableAccuracyM) return null;
+  return (
+    <View style={styles.guide}>
+      <Text style={styles.reject}>GPS ±{Math.round(fix.accuracyM)} m · km not updated</Text>
+    </View>
+  );
 }
 
 function MiniButton({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
@@ -191,14 +150,8 @@ function MiniButton({ label, on = false, onPress }: { label: string; on?: boolea
 
 const styles = StyleSheet.create({
   guide: { marginTop: 14, borderRadius: 14, paddingVertical: 15, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink2 },
-  unsure: { borderColor: colors.warn, backgroundColor: 'rgba(255,197,61,.1)' },
-  offRoute: { borderColor: colors.late, backgroundColor: 'rgba(255,92,108,.12)' },
   head: { fontFamily: mono, fontSize: 13.5, fontWeight: '800', letterSpacing: 0.5, color: colors.paper },
-  warnText: { color: colors.warn },
-  lateText: { color: colors.late },
-  distance: { fontFamily: mono, fontSize: 28, fontWeight: '800', textAlign: 'center', color: colors.paper },
-  detail: { fontSize: 13.5, color: colors.paper, marginTop: 4, lineHeight: 19 },
-  reject: { marginTop: 10, fontSize: 13.5, fontWeight: '600', color: colors.late },
+  reject: { fontSize: 13.5, fontWeight: '600', color: colors.late },
   mapCard: { marginTop: 14, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, borderRadius: 14, overflow: 'hidden' },
   mapFoot: { flexDirection: 'row', gap: 8, padding: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-end' },
   ahead: { width: 64 },

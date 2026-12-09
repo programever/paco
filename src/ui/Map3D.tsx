@@ -3,12 +3,12 @@ import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { Camera, Projected, toScreen } from '../core/camera';
-import { bearing, LatLon, Plane, planeDistanceKm, project } from '../core/geo';
+import { bearing, haversineKm, LatLon, Plane, planeDistanceKm, project } from '../core/geo';
 import { Race } from '../core/race';
 import { atKm, Point } from '../core/route';
 import { arrowsAlong, You } from './CourseMap';
 import { legendColour, loopsHome, markOf } from './legend';
-import { colors, kmValue, mono } from './theme';
+import { colors, kmOrMetres, kmValue, mono } from './theme';
 import { useHeading } from './WayArrow';
 
 /** The map draws in these units; the screen scales them to its width. */
@@ -33,7 +33,7 @@ type Props = {
   you: You;
   lost: boolean;
   uncertain: boolean;
-  /** The nearest point on the course: the dashed line home, drawn only when lost. */
+  /** The nearest point on the course when off it: a red arrow and a dashed line show the way back. */
   wayBack: { at: LatLon; km: number } | null;
   cursorKm: number | null;
   /** True while a finger is on the map, so the page does not scroll under it. */
@@ -75,7 +75,12 @@ export function Map3D(props: Props) {
   const youColour = props.lost ? colors.lost : props.uncertain ? colors.uncertain : colors.you;
   const cursor = props.cursorKm === null ? null : at(atKm(route, props.cursorKm).plane, atKm(route, props.cursorKm).elevationM);
   const youAt = at(here, targetElevationM);
-  const home = props.lost && props.wayBack !== null ? at(project(route.projection, props.wayBack.at), atKm(route, props.wayBack.km).elevationM) : null;
+  const homePlane = props.wayBack === null ? null : project(route.projection, props.wayBack.at);
+  const home = props.wayBack === null || homePlane === null ? null : at(homePlane, atKm(route, props.wayBack.km).elevationM);
+  const way =
+    props.wayBack !== null && homePlane !== null && you.kind === 'measured' && youAt !== null && inView(youAt)
+      ? wayBackArrow(camera, here, homePlane, youAt, haversineKm(you.at, props.wayBack.at))
+      : null;
 
   return (
     <View {...gestures.panHandlers} onLayout={(e) => gestures.setWidth(e.nativeEvent.layout.width)}>
@@ -128,6 +133,15 @@ export function Map3D(props: Props) {
           );
         })}
         {home !== null && youAt !== null && <Line x1={youAt.x} y1={youAt.y} x2={home.x} y2={home.y} stroke={colors.lost} strokeWidth={2} strokeDasharray="5 4" />}
+        {way !== null && youAt !== null && (
+          <G>
+            <Path d="M24 -8 L40 0 L24 8 Z" fill={colors.lost} stroke={colors.ink} strokeWidth={1.2} transform={`translate(${youAt.x} ${youAt.y}) rotate(${way.angle})`} />
+            <Rect x={way.label.x - way.text.length * 3.6 - 5} y={way.label.y - 9} width={way.text.length * 7.2 + 10} height={18} rx={5} fill={colors.lost} />
+            <SvgText x={way.label.x} y={way.label.y + 4} fill={colors.ink} fontSize={12} fontWeight="700" textAnchor="middle" fontFamily={mono}>
+              {way.text}
+            </SvgText>
+          </G>
+        )}
         {you.kind !== 'none' && youAt !== null && inView(youAt) && (
           <Path
             d="M0 -11 L8 8 L0 3 L-8 8 Z"
@@ -160,6 +174,23 @@ export function Map3D(props: Props) {
       <Text style={styles.source}>{compass === null ? 'Turned to the route' : compass.weak ? 'Compass weak' : 'Turned by compass'}</Text>
     </View>
   );
+}
+
+/**
+ * The way back to the route, as a turn on the screen around the runner. It
+ * works even when the route is too far to be drawn: only the first few metres
+ * of the direction are put through the camera.
+ */
+function wayBackArrow(camera: Camera, here: Plane, home: Plane, youAt: Projected, km: number) {
+  const length = Math.max(1e-6, planeDistanceKm(here, home));
+  const step = Math.min(0.02, length) / length;
+  const ahead = toScreen(camera, { x: here.x + (home.x - here.x) * step, y: here.y + (home.y - here.y) * step }, camera.targetElevationM);
+  const radians =
+    ahead === null
+      ? Math.PI / 2 // Straight behind the camera: point down the screen.
+      : Math.atan2(ahead.y - youAt.y, ahead.x - youAt.x);
+  const label = { x: youAt.x + Math.cos(radians) * 62, y: youAt.y + Math.sin(radians) * 50 };
+  return { angle: (radians * 180) / Math.PI, label, text: kmOrMetres(km) };
 }
 
 const inView = (s: { x: number; y: number }) => s.x >= -20 && s.x <= width + 20 && s.y >= -20 && s.y <= height + 20;
