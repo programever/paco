@@ -3,6 +3,8 @@ import { Race, raceFromPlanFile } from '../core/race';
 
 /** Every race in the app. To add one: put its JSON in races/ and list it here (see races/README.md). */
 const bundled: { id: string; load: () => unknown }[] = [
+  { id: 'hbs-3-vong-doc', load: () => require('../../races/hbs-3-vong-doc.json') },
+  { id: 'hbs-2-vong-doc', load: () => require('../../races/hbs-2-vong-doc.json') },
   { id: 'hbs-2-vong-24km', load: () => require('../../races/hbs-2-vong-24km.json') },
   { id: 'la-mia-cung-cam', load: () => require('../../races/la-mia-cung-cam.json') },
   { id: 'hbs-ma-kieu-co-huong-la-ban', load: () => require('../../races/hbs-ma-kieu-co-huong-la-ban.json') },
