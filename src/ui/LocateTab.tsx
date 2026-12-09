@@ -149,15 +149,8 @@ function Guide({ run }: { run: Run }) {
 
   switch (run.routeState) {
     case 'on-route':
-      return (
-        <View style={[styles.guide, styles.onRoute]}>
-          <Text style={[styles.head, styles.okText]}>ON THE ROUTE</Text>
-          <Text style={styles.detail}>
-            km {kmValue(run.km)} · {deviationM} m from the line · {gps}
-          </Text>
-          {weak}
-        </View>
-      );
+      // The map already shows the runner on the line: only a weak GPS is worth a box.
+      return weak === null ? null : <View style={styles.guide}>{weak}</View>;
     case 'uncertain':
       return (
         <View style={[styles.guide, styles.unsure]}>
@@ -198,11 +191,9 @@ function MiniButton({ label, on = false, onPress }: { label: string; on?: boolea
 
 const styles = StyleSheet.create({
   guide: { marginTop: 14, borderRadius: 14, paddingVertical: 15, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink2 },
-  onRoute: { borderColor: 'rgba(53,208,165,.5)', backgroundColor: 'rgba(53,208,165,.1)' },
   unsure: { borderColor: colors.warn, backgroundColor: 'rgba(255,197,61,.1)' },
   offRoute: { borderColor: colors.late, backgroundColor: 'rgba(255,92,108,.12)' },
   head: { fontFamily: mono, fontSize: 13.5, fontWeight: '800', letterSpacing: 0.5, color: colors.paper },
-  okText: { color: colors.ok },
   warnText: { color: colors.warn },
   lateText: { color: colors.late },
   distance: { fontFamily: mono, fontSize: 28, fontWeight: '800', textAlign: 'center', color: colors.paper },
