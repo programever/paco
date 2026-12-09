@@ -26,7 +26,6 @@ export function RaceView({ loaded, run, now, onBack, onStart, onEnd, onDeclareKm
   const { race, climbs } = loaded;
   const [tab, setTab] = useState<Tab>('plan');
   const [view, setView] = useState<MapView>(() => fitAll(race.route));
-  const [aheadText, setAheadText] = useState('500');
   const [cursorKm, setCursorKm] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const page = useRef<ScrollView>(null);
@@ -68,8 +67,6 @@ export function RaceView({ loaded, run, now, onBack, onStart, onEnd, onDeclareKm
               run={run}
               view={view}
               onView={setView}
-              aheadText={aheadText}
-              onAheadText={setAheadText}
               cursorKm={cursorKm}
               onCursor={setCursorKm}
               onDragging={setDragging}

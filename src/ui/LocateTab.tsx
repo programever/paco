@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Climb } from '../core/climbs';
 import { project } from '../core/geo';
@@ -18,20 +18,13 @@ type Props = {
   run: Run | null;
   view: MapView;
   onView: (view: MapView) => void;
-  aheadText: string;
-  onAheadText: (text: string) => void;
   cursorKm: number | null;
   onCursor: (km: number | null) => void;
   onDragging: (dragging: boolean) => void;
 };
 
-const defaultAheadM = 500;
-
-/** Blank or nonsense falls back to the default, so clearing the box to retype does not blank the arrows. */
-export function aheadKmOf(text: string): number {
-  const metres = Number.parseInt(text.trim(), 10);
-  return (Number.isFinite(metres) && metres >= 0 ? metres : defaultAheadM) / 1000;
-}
+/** How far past the runner the route carries direction arrows (Iker: always 300 m). */
+const aheadKm = 0.3;
 
 export function LocateTab(props: Props) {
   const { race, run } = props;
@@ -63,7 +56,7 @@ export function LocateTab(props: Props) {
             view={props.view}
             onView={props.onView}
             reachedKm={reached}
-            aheadKm={aheadKmOf(props.aheadText)}
+            aheadKm={aheadKm}
             you={you}
             lost={lost}
             uncertain={run?.routeState === 'uncertain'}
@@ -77,7 +70,7 @@ export function LocateTab(props: Props) {
             race={race}
             reachedKm={reached}
             hereKm={run?.nearest?.km ?? reached}
-            aheadKm={aheadKmOf(props.aheadText)}
+            aheadKm={aheadKm}
             you={you}
             lost={away}
             uncertain={run?.routeState === 'uncertain'}
@@ -87,17 +80,7 @@ export function LocateTab(props: Props) {
           />
         )}
         <View style={styles.mapFoot}>
-          <View style={styles.ahead}>
-            <Text style={styles.label}>Arrows m</Text>
-            <TextInput
-              style={styles.input}
-              value={props.aheadText}
-              onChangeText={props.onAheadText}
-              keyboardType="number-pad"
-              returnKeyType="done"
-            />
-          </View>
-          <View style={styles.narrow}>
+          <View style={styles.grow}>
             <MiniButton label="3D" on={!flat} onPress={() => setFlat(false)} />
           </View>
           <View style={styles.grow}>
@@ -154,21 +137,7 @@ const styles = StyleSheet.create({
   reject: { fontSize: 13.5, fontWeight: '600', color: colors.late },
   mapCard: { marginTop: 14, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, borderRadius: 14, overflow: 'hidden' },
   mapFoot: { flexDirection: 'row', gap: 8, padding: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-end' },
-  ahead: { width: 64 },
   grow: { flex: 1 },
-  narrow: { width: 52 },
-  label: { fontSize: 10.5, color: colors.muted, marginBottom: 3 },
-  input: {
-    backgroundColor: colors.ink,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 9,
-    color: colors.paper,
-    fontFamily: mono,
-    fontSize: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
   mini: { alignItems: 'center', minHeight: 38, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink3, justifyContent: 'center' },
   miniText: { fontFamily: mono, fontSize: 12, fontWeight: '700', color: colors.paper },
   miniOn: { backgroundColor: colors.tape, borderColor: colors.tape },
