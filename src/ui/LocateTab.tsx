@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Climb } from '../core/climbs';
@@ -7,6 +8,7 @@ import { Race } from '../core/race';
 import { atKm } from '../core/route';
 import { Run } from '../core/run';
 import { CourseMap, fitAll, fitTo, MapView, You } from './CourseMap';
+import { Map3D } from './Map3D';
 import { Profile } from './Profile';
 import { colors, compassArrow, kmOrMetres, kmValue, mono } from './theme';
 import { WayArrow } from './WayArrow';
@@ -42,8 +44,11 @@ export function LocateTab(props: Props) {
       : run?.latestFix == null
         ? { kind: 'none' }
         : { kind: 'measured', at: run.latestFix.at, accuracyM: run.latestFix.accuracyM };
+  // 3D first: it is the map to run with. The flat map is for looking around.
+  const [flat, setFlat] = useState(false);
   const me = () => {
     props.onCursor(null);
+    setFlat(true);
     props.onView(fitTo(you.kind === 'measured' ? project(race.route.projection, you.at) : atKm(race.route, reached).plane));
   };
 
@@ -51,20 +56,35 @@ export function LocateTab(props: Props) {
     <View>
       {run !== null && <Guide run={run} />}
       <View style={styles.mapCard}>
-        <CourseMap
-          race={race}
-          view={props.view}
-          onView={props.onView}
-          reachedKm={reached}
-          aheadKm={aheadKmOf(props.aheadText)}
-          you={you}
-          lost={lost}
-          uncertain={run?.routeState === 'uncertain'}
-          wayBack={lost ? (run?.nearest?.snap ?? null) : null}
-          cursorKm={props.cursorKm}
-          breadcrumbs={run?.breadcrumbs ?? []}
-          onDragging={props.onDragging}
-        />
+        {flat ? (
+          <CourseMap
+            race={race}
+            view={props.view}
+            onView={props.onView}
+            reachedKm={reached}
+            aheadKm={aheadKmOf(props.aheadText)}
+            you={you}
+            lost={lost}
+            uncertain={run?.routeState === 'uncertain'}
+            wayBack={lost ? (run?.nearest?.snap ?? null) : null}
+            cursorKm={props.cursorKm}
+            breadcrumbs={run?.breadcrumbs ?? []}
+            onDragging={props.onDragging}
+          />
+        ) : (
+          <Map3D
+            race={race}
+            reachedKm={reached}
+            hereKm={run?.nearest?.km ?? reached}
+            aheadKm={aheadKmOf(props.aheadText)}
+            you={you}
+            lost={lost}
+            uncertain={run?.routeState === 'uncertain'}
+            wayBack={lost && run?.nearest != null ? { at: run.nearest.snap, km: run.nearest.km } : null}
+            cursorKm={props.cursorKm}
+            onDragging={props.onDragging}
+          />
+        )}
         <View style={styles.mapFoot}>
           <View style={styles.ahead}>
             <Text style={styles.label}>Arrows m</Text>
@@ -76,11 +96,20 @@ export function LocateTab(props: Props) {
               returnKeyType="done"
             />
           </View>
+          <View style={styles.narrow}>
+            <MiniButton label="3D" on={!flat} onPress={() => setFlat(false)} />
+          </View>
           <View style={styles.grow}>
             <MiniButton label="My position" onPress={me} />
           </View>
           <View style={styles.grow}>
-            <MiniButton label="Full route" onPress={() => props.onView(fitAll(race.route))} />
+            <MiniButton
+              label="Full route"
+              onPress={() => {
+                setFlat(true);
+                props.onView(fitAll(race.route));
+              }}
+            />
           </View>
         </View>
       </View>
@@ -159,10 +188,10 @@ function Guide({ run }: { run: Run }) {
   }
 }
 
-function MiniButton({ label, onPress }: { label: string; onPress: () => void }) {
+function MiniButton({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
   return (
-    <Pressable style={({ pressed }) => [styles.mini, pressed && styles.pressed]} onPress={onPress}>
-      <Text style={styles.miniText}>{label}</Text>
+    <Pressable style={({ pressed }) => [styles.mini, on && styles.miniOn, pressed && styles.pressed]} onPress={onPress}>
+      <Text style={[styles.miniText, on && styles.miniTextOn]}>{label}</Text>
     </Pressable>
   );
 }
@@ -183,6 +212,7 @@ const styles = StyleSheet.create({
   mapFoot: { flexDirection: 'row', gap: 8, padding: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-end' },
   ahead: { width: 64 },
   grow: { flex: 1 },
+  narrow: { width: 52 },
   label: { fontSize: 10.5, color: colors.muted, marginBottom: 3 },
   input: {
     backgroundColor: colors.ink,
@@ -197,5 +227,7 @@ const styles = StyleSheet.create({
   },
   mini: { alignItems: 'center', minHeight: 38, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink3, justifyContent: 'center' },
   miniText: { fontFamily: mono, fontSize: 12, fontWeight: '700', color: colors.paper },
+  miniOn: { backgroundColor: colors.tape, borderColor: colors.tape },
+  miniTextOn: { color: colors.onTape },
   pressed: { transform: [{ translateY: 1 }] },
 });

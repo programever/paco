@@ -63,7 +63,7 @@ export function CourseMap(props: Props) {
   // been run once already.
   const behind = onScreen(slice(route, 0, reachedKm));
   const ahead = onScreen(slice(route, reachedKm, route.totalKm));
-  const arrows = arrowsAlong(onScreen(slice(route, reachedKm, reachedKm + props.aheadKm)));
+  const arrows = arrowsAlong(onScreen(slice(route, reachedKm, reachedKm + props.aheadKm)), mapWidth, mapHeight);
   const youColour = props.lost ? colors.lost : props.uncertain ? colors.uncertain : colors.you;
 
   return (
@@ -153,14 +153,14 @@ const lineBetween = (a: { x: number; y: number }, b: { x: number; y: number }) =
 const pathOf = (points: { x: number; y: number }[]): string =>
   points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
-type Arrow = { x: number; y: number; angle: number };
+export type Arrow = { x: number; y: number; angle: number };
 
 /**
  * Arrows saying which way the course is run, one every `arrowSpacing` along
  * the drawn line, each turned to its own segment. Only for the stretch ahead:
  * on an out-and-back, arrows on both passes would point both ways at once.
  */
-function arrowsAlong(points: { x: number; y: number }[]): Arrow[] {
+export function arrowsAlong(points: { x: number; y: number }[], width: number, height: number): Arrow[] {
   const arrows: Arrow[] = [];
   let untilNext = arrowSpacing / 2;
   for (let i = 1; i < points.length; i++) {
@@ -177,7 +177,7 @@ function arrowsAlong(points: { x: number; y: number }[]): Arrow[] {
     }
     untilNext -= segment;
   }
-  return arrows.filter((a) => a.x >= 0 && a.x <= mapWidth && a.y >= 0 && a.y <= mapHeight);
+  return arrows.filter((a) => a.x >= 0 && a.x <= width && a.y >= 0 && a.y <= height);
 }
 
 /** The whole course in view. */

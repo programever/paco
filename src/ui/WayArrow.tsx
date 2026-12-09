@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -7,19 +7,28 @@ import { colors, mono } from './theme';
 
 type Heading = { readonly degrees: number; readonly weak: boolean };
 
+/** Smaller turns than this are not worth drawing the screen again. */
+const minTurnDeg = 2;
+
 /**
  * Where the top of the phone points, in degrees from true north. Only runs
- * while the arrow is on screen: the compass costs battery.
+ * while something that needs it is on screen: the compass costs battery.
  */
-function useHeading(): Heading | null {
+export function useHeading(enabled = true): Heading | null {
   const [heading, setHeading] = useState<Heading | null>(null);
+  const last = useRef<Heading | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let subscription: Location.LocationSubscription | null = null;
     let stopped = false;
     Location.watchHeadingAsync((h) => {
       const degrees = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
       // iOS level 0 means more than 50 degrees of doubt.
-      setHeading({ degrees, weak: h.accuracy === 0 });
+      const next = { degrees, weak: h.accuracy === 0 };
+      const before = last.current;
+      if (before !== null && before.weak === next.weak && Math.abs(turnDeg(before.degrees, degrees)) < minTurnDeg) return;
+      last.current = next;
+      setHeading(next);
     })
       .then((s) => (stopped ? s.remove() : (subscription = s)))
       .catch(() => setHeading(null));
@@ -27,9 +36,12 @@ function useHeading(): Heading | null {
       stopped = true;
       subscription?.remove();
     };
-  }, []);
-  return heading;
+  }, [enabled]);
+  return enabled ? heading : null;
 }
+
+/** The short way round from one heading to another, -180 to 180. */
+const turnDeg = (from: number, to: number): number => ((to - from + 540) % 360) - 180;
 
 /**
  * A big arrow that points at the target whichever way the phone faces. Without
