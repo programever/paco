@@ -1,13 +1,14 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
-import { LatLon } from '../core/geo';
+import { bearing, LatLon } from '../core/geo';
 import { Race } from '../core/race';
 import { atKm, Point } from '../core/route';
 import { You } from './CourseMap';
 import { legendColour, loopsHome, markOf } from './legend';
 import { colors, mono } from './theme';
+import { useHeading } from './WayArrow';
 
 type Props = {
   race: Race;
@@ -22,6 +23,9 @@ export type SatelliteHandle = { showMe: () => void; showAll: () => void };
 /** Same shape as the 3D map card. */
 const aspect = 320 / 400;
 
+/** How high the camera sits when it follows the runner: about 500 m of ground across the screen. */
+const followAltitudeM = 800;
+
 /** Route points closer than this are not needed on a phone screen. */
 const stepKm = 0.015;
 
@@ -31,6 +35,9 @@ const stepKm = 0.015;
  * It needs internet: with no signal only the photos the phone already loaded
  * show, so load them at home first. The route, checkpoints and runner are
  * drawn by Paco and always show.
+ *
+ * It opens like the 3D map (Iker): on the runner, turned by the phone compass.
+ * A finger moves it freely; the pin follows the runner again.
  */
 export const SatelliteMap = forwardRef<SatelliteHandle, Props>(function SatelliteMap(props, ref) {
   const { race, reachedKm, you } = props;
@@ -41,19 +48,31 @@ export const SatelliteMap = forwardRef<SatelliteHandle, Props>(function Satellit
   const here: LatLon = you.kind === 'measured' ? you.at : atKm(race.route, reachedKm).position;
   const youColour = props.lost ? colors.lost : props.uncertain ? colors.uncertain : colors.you;
   const all = useMemo(() => line.map(coordinate), [line]);
+  const [follow, setFollow] = useState(true);
+  const compass = useHeading(follow);
+  // Without a compass (the simulator, or a broken one) the map turns to the way the route goes.
+  const headingDeg = compass?.degrees ?? bearing(atKm(race.route, reachedKm).position, atKm(race.route, reachedKm + 0.05).position);
 
-  const showAll = () => map.current?.fitToCoordinates(all, { edgePadding: { top: 30, right: 30, bottom: 30, left: 30 }, animated: true });
-  useImperativeHandle(ref, () => ({
-    showMe: () => map.current?.animateCamera({ center: coordinate({ position: here }), altitude: 900 }, { duration: 400 }),
-    showAll,
-  }));
+  const aim = () =>
+    map.current?.animateCamera({ center: coordinate({ position: here }), heading: headingDeg, pitch: 0, altitude: followAltitudeM }, { duration: 300 });
+  useEffect(() => {
+    if (follow) aim();
+  }, [follow, headingDeg, here.lat, here.lon]);
+
+  const showAll = () => {
+    setFollow(false);
+    map.current?.setCamera({ heading: 0 });
+    map.current?.fitToCoordinates(all, { edgePadding: { top: 30, right: 30, bottom: 30, left: 30 }, animated: true });
+  };
+  useImperativeHandle(ref, () => ({ showMe: () => (follow ? aim() : setFollow(true)), showAll }));
 
   return (
     <MapView
       ref={map}
       style={styles.map}
       mapType="satellite"
-      onMapReady={showAll}
+      onMapReady={() => follow && aim()}
+      onPanDrag={() => setFollow(false)}
       showsPointsOfInterests={false}
       showsCompass
       pitchEnabled={false}
