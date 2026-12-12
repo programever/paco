@@ -1,15 +1,24 @@
+import { useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { loadRace, raceIds } from '../app/races';
+import { MapIcon } from './MapIcon';
+import { PhotoLoader } from './PhotoLoader';
 import { colors, kmValue, mono } from './theme';
 
 export function RaceList({ onOpen }: { onOpen: (raceId: string) => void }) {
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
+  if (loadingPhotos) return <PhotoLoader onClose={() => setLoadingPhotos(false)} />;
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.bar}>
         <Text style={styles.mark}>
           PA<Text style={styles.markTape}>CO</Text>
         </Text>
+        {/* Load the satellite photos of Núi Dinh on Wi-Fi, for the mountain (Iker). */}
+        <Pressable style={({ pressed }) => [styles.load, pressed && styles.loadPressed]} onPress={() => setLoadingPhotos(true)}>
+          <MapIcon icon="download" colour={colors.paper} />
+        </Pressable>
       </View>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.eyebrow}>Pick a race</Text>
@@ -36,7 +45,9 @@ export function RaceList({ onOpen }: { onOpen: (raceId: string) => void }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
-  bar: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.line },
+  load: { padding: 7, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink3 },
+  loadPressed: { transform: [{ translateY: 1 }] },
   mark: { fontFamily: mono, fontSize: 15, fontWeight: '700', letterSpacing: 1, color: colors.paper },
   markTape: { color: colors.tape },
   page: { padding: 16, gap: 10 },
