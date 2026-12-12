@@ -92,6 +92,11 @@ describe.each(races.map((r) => [r.name, r] as const))('%s', (_, race) => {
     expect(run.km).toBeGreaterThan(race.route.totalKm - 0.3);
   });
 
+  it('the checkpoints and the route measure the same km (no points dropped)', () => {
+    const finish = race.checkpoints[race.checkpoints.length - 1];
+    expect(Math.abs(finish.km - race.route.totalKm)).toBeLessThan(0.05);
+  });
+
   it('a first fix at the start line is km 0, not the finish', () => {
     const context = { race, climbs: climbs(race.route), startedAt: 0, settings: defaultSettings };
     const start = atKm(race.route, 0).position;
@@ -115,9 +120,9 @@ it('HBS 3 vòng: a long rest where loop 1 meets loop 2 stays on loop 1', () => {
     run = applyFix(context, run, { at: atKm(race.route, k).position, accuracyM: 10, takenAt: t }).run;
   }
   // A phone lying still gets almost no GPS updates: 40 min with no fix at all,
-  // then fixes on the loop 2 pass (km 18.4), 15 m from the loop 1 pass (km 9.1).
+  // then fixes on the loop 2 pass (km 18.8), 4 m from the loop 1 pass (km 9.3).
   t += 40 * 60_000;
-  const cafe = atKm(race.route, 18.4).position;
+  const cafe = atKm(race.route, 18.8).position;
   for (let rest = 0; rest < 3; rest++, t += 300_000) {
     run = applyFix(context, run, { at: cafe, accuracyM: 15, takenAt: t }).run;
     expect(run.km).toBeLessThan(9.6);

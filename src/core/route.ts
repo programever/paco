@@ -36,8 +36,12 @@ export type Route = {
   readonly projection: Projection;
 };
 
-/** Enough to keep every switchback on a 70 km course, few enough to snap a fix instantly. */
-const maxPoints = 3000;
+/**
+ * Enough to keep every point of a 70 km course, few enough to snap a fix
+ * instantly. Dropping points cuts corners: at 3000, HBS 3 vòng (3424 points)
+ * measured 29.8 km instead of 30.4, and its checkpoints sat up to 0.67 km off.
+ */
+const maxPoints = 8000;
 
 /** Metres of altitude change below which a step is sensor noise. */
 const climbThresholdM = 0.5;

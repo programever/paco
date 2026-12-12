@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Climb } from '../core/climbs';
@@ -10,6 +10,7 @@ import { Run } from '../core/run';
 import { CourseMap, fitAll, fitTo, MapView, You } from './CourseMap';
 import { Map3D } from './Map3D';
 import { Profile } from './Profile';
+import { SatelliteHandle, SatelliteMap } from './SatelliteMap';
 import { colors, kmValue, mono } from './theme';
 
 type Props = {
@@ -38,19 +39,29 @@ export function LocateTab(props: Props) {
       : run?.latestFix == null
         ? { kind: 'none' }
         : { kind: 'measured', at: run.latestFix.at, accuracyM: run.latestFix.accuracyM };
-  // 3D first: it is the map to run with. The flat map is for looking around.
-  const [flat, setFlat] = useState(false);
+  // 3D first: it is the map to run with. The flat and satellite maps are for looking around.
+  const [mode, setMode] = useState<'3d' | 'flat' | 'satellite'>('3d');
+  const flat = mode === 'flat';
+  const satellite = useRef<SatelliteHandle>(null);
   const me = () => {
     props.onCursor(null);
-    setFlat(true);
+    if (mode === 'satellite') return satellite.current?.showMe();
+    setMode('flat');
     props.onView(fitTo(you.kind === 'measured' ? project(race.route.projection, you.at) : atKm(race.route, reached).plane));
+  };
+  const all = () => {
+    if (mode === 'satellite') return satellite.current?.showAll();
+    setMode('flat');
+    props.onView(fitAll(race.route));
   };
 
   return (
     <View>
       {run !== null && <Guide run={run} />}
       <View style={styles.mapCard}>
-        {flat ? (
+        {mode === 'satellite' ? (
+          <SatelliteMap ref={satellite} race={race} reachedKm={reached} you={you} lost={lost} uncertain={run?.routeState === 'uncertain'} />
+        ) : flat ? (
           <CourseMap
             race={race}
             view={props.view}
@@ -80,20 +91,18 @@ export function LocateTab(props: Props) {
           />
         )}
         <View style={styles.mapFoot}>
+          {/* Emoji only, no words (Iker). */}
           <View style={styles.grow}>
-            <MiniButton label="3D" on={!flat} onPress={() => setFlat(false)} />
+            <MiniButton label="⛰️" on={mode === '3d'} onPress={() => setMode('3d')} />
           </View>
           <View style={styles.grow}>
-            <MiniButton label="My position" onPress={me} />
+            <MiniButton label="🛰️" on={mode === 'satellite'} onPress={() => setMode('satellite')} />
           </View>
           <View style={styles.grow}>
-            <MiniButton
-              label="Full route"
-              onPress={() => {
-                setFlat(true);
-                props.onView(fitAll(race.route));
-              }}
-            />
+            <MiniButton label="📍" onPress={me} />
+          </View>
+          <View style={styles.grow}>
+            <MiniButton label="🗺️" on={flat} onPress={all} />
           </View>
         </View>
       </View>
@@ -139,7 +148,7 @@ const styles = StyleSheet.create({
   mapFoot: { flexDirection: 'row', gap: 8, padding: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-end' },
   grow: { flex: 1 },
   mini: { alignItems: 'center', minHeight: 38, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink3, justifyContent: 'center' },
-  miniText: { fontFamily: mono, fontSize: 12, fontWeight: '700', color: colors.paper },
+  miniText: { fontSize: 20, color: colors.paper },
   miniOn: { backgroundColor: colors.tape, borderColor: colors.tape },
   miniTextOn: { color: colors.onTape },
   pressed: { transform: [{ translateY: 1 }] },
