@@ -1,6 +1,6 @@
 import Svg, { Circle, Path } from 'react-native-svg';
 
-export type Icon = 'mountain' | 'satellite' | 'pin' | 'map';
+export type Icon = 'mountain' | 'satellite' | 'pin' | 'map' | 'download';
 
 /** The map buttons' pictures (Iker: no words). Drawn, not emoji: emoji showed as "?" boxes. */
 export function MapIcon({ icon, colour }: { icon: Icon; colour: string }) {
@@ -20,6 +20,7 @@ export function MapIcon({ icon, colour }: { icon: Icon; colour: string }) {
           <Circle cx={12} cy={9} r={2.5} fill={colour} />
         </>
       )}
+      {icon === 'download' && <Path d="M12 3 L12 15 M7 10 L12 15 L17 10 M4 17 L4 21 L20 21 L20 17" {...line} />}
       {icon === 'map' && <Path d="M3 6 L9 3 L15 6 L21 3 L21 18 L15 21 L9 18 L3 21 Z M9 3 L9 18 M15 6 L15 21" {...line} />}
     </Svg>
   );

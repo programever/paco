@@ -102,6 +102,11 @@ export function LocateTab(props: Props) {
           <View style={styles.grow}>
             <MiniButton icon="pin" onPress={me} />
           </View>
+          {mode === 'satellite' && (
+            <View style={styles.grow}>
+              <MiniButton icon="download" onPress={() => satellite.current?.loadPhotos()} />
+            </View>
+          )}
           <View style={styles.grow}>
             <MiniButton icon="map" on={flat} onPress={all} />
           </View>
