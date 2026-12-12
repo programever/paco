@@ -99,3 +99,27 @@ describe.each(races.map((r) => [r.name, r] as const))('%s', (_, race) => {
     expect(run.km).toBeLessThan(0.3);
   });
 });
+
+/**
+ * Iker's run on HBS 3 vòng: a rest at the café at the end of loop 1, where the
+ * loop 2 trail passes a few metres away, made the km jump from 9 to 17. The
+ * runner never skips a pass, so the first pass ahead must win.
+ */
+it('HBS 3 vòng: a long rest where loop 1 meets loop 2 stays on loop 1', () => {
+  const race = races.find((r) => r.id === 'hbs-3-vong-doc.json')!;
+  const context = { race, climbs: climbs(race.route), startedAt: 0, settings: defaultSettings };
+  let run = startRun(race.id, 0);
+  let t = 0;
+  // Loop 1 fast (10 km/h), up to the trail the end of loop 2 shares.
+  for (let k = 0; k <= 8.9; k += 0.05, t += 18_000) {
+    run = applyFix(context, run, { at: atKm(race.route, k).position, accuracyM: 10, takenAt: t }).run;
+  }
+  // A phone lying still gets almost no GPS updates: 40 min with no fix at all,
+  // then fixes on the loop 2 pass (km 18.4), 15 m from the loop 1 pass (km 9.1).
+  t += 40 * 60_000;
+  const cafe = atKm(race.route, 18.4).position;
+  for (let rest = 0; rest < 3; rest++, t += 300_000) {
+    run = applyFix(context, run, { at: cafe, accuracyM: 15, takenAt: t }).run;
+    expect(run.km).toBeLessThan(9.6);
+  }
+});

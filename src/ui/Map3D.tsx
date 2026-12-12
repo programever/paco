@@ -68,8 +68,10 @@ export function Map3D(props: Props) {
   const camera: Camera = { target, targetElevationM, headingDeg, pitchDeg, distanceKm, exaggeration, focal, anchor };
   const at = (p: Plane, elevationM: number) => toScreen(camera, p, elevationM);
 
-  const pieces = piecesOf(visiblePoints(route.points, target, distanceKm), reachedKm, camera).sort((x, y) => y.depth - x.depth);
-  const arrows = arrowRuns(route.points, target, distanceKm, reachedKm, reachedKm + props.aheadKm, camera).flatMap((run) =>
+  const shown = (k: number) => k >= reachedKm - drawnBehindKm && k <= reachedKm + drawnAheadKm;
+  const near = route.points.filter((p) => shown(p.km));
+  const pieces = piecesOf(visiblePoints(near, target, distanceKm), reachedKm, camera).sort((x, y) => y.depth - x.depth);
+  const arrows = arrowRuns(near, target, distanceKm, reachedKm, reachedKm + props.aheadKm, camera).flatMap((run) =>
     arrowsAlong(run, width, height),
   );
   const youColour = props.lost ? colors.lost : props.uncertain ? colors.uncertain : colors.you;
@@ -115,7 +117,7 @@ export function Map3D(props: Props) {
             transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`}
           />
         ))}
-        {race.checkpoints.filter((c) => !(c.role === 'start' && loopsHome(race))).map((c) => {
+        {race.checkpoints.filter((c) => shown(c.km) && !(c.role === 'start' && loopsHome(race))).map((c) => {
           const point = atKm(route, c.km);
           const s = at(point.plane, point.elevationM);
           if (s === null || !inView(s)) return null;
@@ -196,6 +198,13 @@ function wayBackArrow(camera: Camera, here: Plane, home: Plane, youAt: Projected
 const inView = (s: { x: number; y: number }) => s.x >= -20 && s.x <= width + 20 && s.y >= -20 && s.y <= height + 20;
 
 const polygonOf = (points: Projected[]): string => points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+/**
+ * Only this stretch of the route is drawn (Iker): the 3D map stays light, and
+ * the other loops over the same trail do not show.
+ */
+const drawnBehindKm = 0.5;
+const drawnAheadKm = 1;
 
 /** How far around the runner is worth drawing: past this a piece is a few pixels. */
 const radiusOf = (distanceKm: number): number => distanceKm * 6 + 0.3;

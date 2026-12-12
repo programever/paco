@@ -119,13 +119,42 @@ export function resolve(route: Route, known: Known, fix: Fix): Resolution | null
   const all = candidates(route, fix.at);
   const nearest = all[0];
   if (nearest === undefined) return null;
-  const pool = isPositionKnown(known) ? narrow(known, fix, all) : all;
+  const isKnown = isPositionKnown(known);
+  const pool = isKnown ? narrow(known, fix, all) : all;
   const best = pool[0];
   if (best === undefined) return { kind: 'ambiguous', options: [], nearest };
+  if (isKnown) {
+    const next =
+      nextPass(pool.filter((c) => c.km >= known.km), fix) ??
+      nextPass(pool.filter((c) => c.km >= known.km - nextPassBackKm), fix);
+    if (next !== undefined) return { kind: 'resolved', progress: next, nearest };
+  }
   const tied = pool.filter((c) => c.deviationM - best.deviationM < tieWindowM).slice(0, 4);
   if (tied.length <= 1) return { kind: 'resolved', progress: best, nearest };
   return settleTie(known, fix.takenAt, tied, nearest);
 }
+
+/**
+ * One runner (Iker) runs the route in order and never skips a pass. So when
+ * the fix is on the trail, the answer is the first pass ahead, even if a later
+ * pass of the same trail is a few metres closer. Without this, a rest at a
+ * place two loops share (the café at the end of each loop) let a later loop win:
+ * km 9 became km 17 on HBS 3 vòng.
+ */
+function nextPass(pool: readonly Candidate[], fix: Fix): Candidate | undefined {
+  const onTrailM = Math.max(nextPassM, fix.accuracyM * 1.5);
+  return [...pool].sort((a, b) => a.km - b.km).find((c) => c.deviationM <= onTrailM);
+}
+
+/** A pass this close to the fix is the trail the runner is on. */
+const nextPassM = 60;
+
+/**
+ * Passes ahead come first. A pass just behind is GPS noise, or the same trail
+ * the other way (up and back down to La Bàn), so it counts only when nothing
+ * ahead is near; preferring it would walk the km back down the hill.
+ */
+const nextPassBackKm = 0.1;
 
 const isPositionKnown = (known: Known): boolean => known.lastFix !== null || known.km > 0.05;
 
