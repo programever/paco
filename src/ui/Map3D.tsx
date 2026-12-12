@@ -8,6 +8,7 @@ import { Race } from '../core/race';
 import { atKm, Point } from '../core/route';
 import { arrowsAlong, You } from './CourseMap';
 import { legendColour, loopsHome, markOf } from './legend';
+import { MapIcon } from './MapIcon';
 import { colors, kmOrMetres, kmValue, mono } from './theme';
 import { useHeading } from './WayArrow';
 
@@ -170,7 +171,7 @@ export function Map3D(props: Props) {
       </Svg>
       {moved && (
         <Pressable style={({ pressed }) => [styles.back, pressed && styles.pressed]} onPress={() => setOffset({ x: 0, y: 0 })}>
-          <Text style={styles.backText}>📍</Text>
+          <MapIcon icon="pin" colour={colors.onTape} />
         </Pressable>
       )}
       <Text style={styles.source}>{compass === null ? 'Turned to the route' : compass.weak ? 'Compass weak' : 'Turned by compass'}</Text>
@@ -373,7 +374,6 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: colors.tape,
   },
-  backText: { fontSize: 20, color: colors.onTape },
   pressed: { transform: [{ translateY: 1 }] },
   source: { position: 'absolute', left: 10, bottom: 8, fontFamily: mono, fontSize: 10.5, color: colors.muted },
 });

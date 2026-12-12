@@ -9,6 +9,7 @@ import { atKm } from '../core/route';
 import { Run } from '../core/run';
 import { CourseMap, fitAll, fitTo, MapView, You } from './CourseMap';
 import { Map3D } from './Map3D';
+import { Icon, MapIcon } from './MapIcon';
 import { Profile } from './Profile';
 import { SatelliteHandle, SatelliteMap } from './SatelliteMap';
 import { colors, kmValue, mono } from './theme';
@@ -91,18 +92,18 @@ export function LocateTab(props: Props) {
           />
         )}
         <View style={styles.mapFoot}>
-          {/* Emoji only, no words (Iker). */}
+          {/* Pictures only, no words (Iker). */}
           <View style={styles.grow}>
-            <MiniButton label="⛰️" on={mode === '3d'} onPress={() => setMode('3d')} />
+            <MiniButton icon="mountain" on={mode === '3d'} onPress={() => setMode('3d')} />
           </View>
           <View style={styles.grow}>
-            <MiniButton label="🛰️" on={mode === 'satellite'} onPress={() => setMode('satellite')} />
+            <MiniButton icon="satellite" on={mode === 'satellite'} onPress={() => setMode('satellite')} />
           </View>
           <View style={styles.grow}>
-            <MiniButton label="📍" onPress={me} />
+            <MiniButton icon="pin" onPress={me} />
           </View>
           <View style={styles.grow}>
-            <MiniButton label="🗺️" on={flat} onPress={all} />
+            <MiniButton icon="map" on={flat} onPress={all} />
           </View>
         </View>
       </View>
@@ -132,13 +133,14 @@ function Guide({ run }: { run: Run }) {
   );
 }
 
-function MiniButton({ label, on = false, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+function MiniButton({ icon, on = false, onPress }: { icon: Icon; on?: boolean; onPress: () => void }) {
   return (
     <Pressable style={({ pressed }) => [styles.mini, on && styles.miniOn, pressed && styles.pressed]} onPress={onPress}>
-      <Text style={[styles.miniText, on && styles.miniTextOn]}>{label}</Text>
+      <MapIcon icon={icon} colour={on ? colors.onTape : colors.paper} />
     </Pressable>
   );
 }
+
 
 const styles = StyleSheet.create({
   guide: { marginTop: 14, borderRadius: 14, paddingVertical: 15, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink2 },
@@ -148,8 +150,6 @@ const styles = StyleSheet.create({
   mapFoot: { flexDirection: 'row', gap: 8, padding: 10, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-end' },
   grow: { flex: 1 },
   mini: { alignItems: 'center', minHeight: 38, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 9, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.ink3, justifyContent: 'center' },
-  miniText: { fontSize: 20, color: colors.paper },
   miniOn: { backgroundColor: colors.tape, borderColor: colors.tape },
-  miniTextOn: { color: colors.onTape },
   pressed: { transform: [{ translateY: 1 }] },
 });
